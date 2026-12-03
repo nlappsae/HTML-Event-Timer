@@ -1,0 +1,595 @@
+<title>HTML Event Timer</title>
+<!--
+  HTML Event Timer
+  Developed by Neville Lobo using Claude.
+  Free and open-source software, released under the MIT License.
+
+  Copyright (c) 2026 Neville Lobo
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+-->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E %3Cdefs%3E %3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E %3Cstop offset='0' stop-color='%232F6BFF'/%3E %3Cstop offset='1' stop-color='%23021B4F'/%3E %3C/linearGradient%3E %3Cmask id='k' maskUnits='userSpaceOnUse' x='0' y='0' width='210' height='200'%3E %3Crect width='210' height='200' fill='%23FFFFFF'/%3E %3Cpath d='M130 20 H162 V148 H190 V180 H130 Z' fill='%23000000' stroke='%23000000' stroke-width='10' stroke-linejoin='miter'/%3E %3C/mask%3E %3C/defs%3E %3Crect width='200' height='200' rx='46' fill='url%28%23g%29'/%3E %3Cg transform='translate%28100 100%29 scale%280.58%29 translate%28-105 -100%29'%3E %3Cg mask='url%28%23k%29'%3E %3Cpolygon points='20%2C20 56%2C20 164%2C180 128%2C180' fill='%23FFFFFF'/%3E %3Crect x='20' y='20' width='32' height='160' fill='%23FFFFFF'/%3E %3C/g%3E %3Cpath d='M130 20 H162 V148 H190 V180 H130 Z' fill='%23A9C8FF'/%3E %3C/g%3E %3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@500;700&family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap">
+<style>
+/* Layout: show-clock monitor — huge digits fill the top panel, a second panel sits below */
+:root {
+  --bg: #0b0d0c;
+  --panel: #131715;
+  --line: #242a27;
+  --muted: #7d8a84;
+  --text: #dfe6e2;
+  --go: #00ff00;
+  --warn: #ff9a1f;
+  --stop: #ff0000;
+  --digits: "Chivo Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --ui: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--ui);
+  padding-inline: 16px; padding-block: 16px; box-sizing: border-box;
+  display: grid; grid-template-rows: auto minmax(0, 3fr) minmax(0, 2fr); gap: 16px;
+}
+.brand {
+  margin: 0; font: 700 clamp(16px, 2.4vw, 26px)/1 var(--digits); letter-spacing: .2em;
+  color: var(--text); display: flex; align-items: center; gap: 10px;
+}
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topbtns { display: flex; gap: 8px; flex-wrap: wrap; }
+#clearTop { border-color: var(--stop); color: var(--stop); }
+#clearTop:disabled { opacity: .35; cursor: default; }
+.brand svg { width: clamp(30px, 3.4vw, 40px); height: auto; flex: none; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
+.label {
+  font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  display: flex; align-items: center; gap: 8px;
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.timer {
+  display: grid; grid-template-rows: auto 1fr auto auto auto; padding: 18px 20px; gap: 12px;
+}
+.timer header, .timer .dimmable { transition: opacity .4s; }
+.timer.running header, .timer.running .dimmable { opacity: .18; }
+.timer.running .dimmable:hover, .timer.running .dimmable:focus-within { opacity: 1; }
+.timer header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+#display {
+  align-self: center; justify-self: center; text-align: center;
+  font-family: var(--digits); font-weight: 700; line-height: 1;
+  font-size: clamp(48px, 18vw, 26vh); letter-spacing: -.02em; min-height: 0;
+  font-variant-numeric: tabular-nums; color: var(--go); white-space: nowrap;
+  transition: color .3s;
+}
+#display.warn { color: var(--warn); }
+#display.up { color: var(--stop); font-size: clamp(40px, 14vw, 21vh); }
+#display.neg { color: var(--stop); }
+#display.off { opacity: .12; transition: none; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;
+  font: 600 13px var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--text); padding: 0 4px; }
+.toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.toggle .sw { width: 36px; height: 20px; border-radius: 10px; background: var(--line); position: relative; transition: background .2s; flex: none; }
+.toggle .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
+.toggle input:checked + .sw { background: var(--stop); }
+.toggle input:checked + .sw::after { transform: translateX(16px); background: var(--text); }
+.toggle input:focus-visible + .sw { outline: 2px solid var(--go); outline-offset: 2px; }
+
+form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#time {
+  flex: 1 1 200px; min-width: 0; font: 600 20px var(--digits); color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px;
+}
+#time:focus { outline: 2px solid var(--go); outline-offset: 1px; }
+button {
+  font: 600 14px var(--ui); letter-spacing: .08em; text-transform: uppercase;
+  background: transparent; color: var(--text); border: 1px solid var(--line);
+  border-radius: 4px; padding: 11px 16px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--go); outline-offset: 1px; }
+button.primary { background: var(--go); color: var(--bg); border-color: var(--go); }
+.hint { font-size: 13px; color: var(--muted); }
+.hint kbd { font-family: var(--digits); color: var(--text); }
+
+/* Time presets: one row, 12 equal columns */
+.hintrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.linkbtn {
+  padding: 2px 0; border: 0; background: none; color: var(--go);
+  font: 600 12px var(--ui); letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
+}
+.linkbtn:hover { text-decoration: underline; }
+.tpresets { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.tpresets > * {
+  min-width: 0; width: 100%; box-sizing: border-box; height: 40px; padding: 0;
+  font: 700 15px var(--digits); letter-spacing: 0; text-align: center;
+  border-radius: 4px; font-variant-numeric: tabular-nums;
+}
+.tpreset { border: 1px solid var(--line); color: var(--go); background: transparent; }
+.tpreset:hover { border-color: var(--go); }
+.tpreset small { font: 600 9px var(--ui); color: var(--muted); letter-spacing: .08em; margin-left: 2px; }
+.tpresets input {
+  background: var(--bg); color: var(--text); border: 1px solid var(--go);
+  -moz-appearance: textfield;
+}
+.tpresets input::-webkit-outer-spin-button, .tpresets input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tpresets input:focus { outline: 2px solid var(--go); outline-offset: 1px; }
+@media (max-width: 640px) {
+  .tpresets { gap: 3px; }
+  .tpresets > * { font-size: 12px; height: 34px; }
+  .tpreset small { display: none; }
+}
+
+.second { display: grid; grid-template-rows: auto 1fr auto; padding: 18px 20px; gap: 12px; }
+.second header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+#message {
+  align-self: stretch; min-width: 0; min-height: 0; overflow: hidden;
+  display: grid; place-items: center;
+}
+#msgText {
+  display: block; max-width: 100%; text-align: center; overflow-wrap: anywhere;
+  font: 700 40px/1.05 var(--ui); color: var(--stop);
+  text-wrap: balance; text-transform: uppercase;
+}
+#msgText.off { opacity: .12; }
+#msg {
+  flex: 1 1 260px; min-width: 0; font: 400 18px var(--ui); color: var(--text);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 11px 12px;
+}
+#msg:focus { outline: 2px solid var(--stop); outline-offset: 1px; }
+.presets { flex: 1 1 100%; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.preset { border-color: var(--stop); color: var(--stop); padding: 8px 12px; font-size: 13px; }
+.about-wrap { position: fixed; inset: 0; background: rgb(0 0 0 / .7); display: grid; place-items: center; padding: 16px; z-index: 10; }
+.about { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 24px; max-width: 380px; width: 100%; box-sizing: border-box; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.about img { width: 88px; height: 88px; }
+.about h2 { margin: 0; font: 700 20px var(--digits); letter-spacing: .14em; }
+.about p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.about p strong { color: var(--text); }
+.about p.fine { font-size: 12px; }
+.linkbtn.red { color: var(--stop); }
+.mpedit { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px; }
+.mpedit input {
+  min-width: 0; font: 600 14px var(--ui); color: var(--text); text-transform: uppercase;
+  background: var(--bg); border: 1px solid var(--stop); border-radius: 4px; padding: 8px 10px;
+}
+.mpedit input::placeholder { text-transform: none; color: var(--muted); }
+.mpedit input:focus { outline: 2px solid var(--stop); outline-offset: 1px; }
+.send { background: var(--stop); color: var(--bg); border-color: var(--stop); }
+</style>
+
+<div class="topbar">
+<h1 class="brand">
+  <svg viewBox="0 0 200 200" role="img" aria-label="NL logo">
+    <defs>
+      <linearGradient id="nlg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2F6BFF"/>
+        <stop offset="1" stop-color="#021B4F"/>
+      </linearGradient>
+      <mask id="nlk" maskUnits="userSpaceOnUse" x="0" y="0" width="210" height="200">
+        <rect width="210" height="200" fill="#FFFFFF"/>
+        <path d="M130 20 H162 V148 H190 V180 H130 Z" fill="#000000" stroke="#000000" stroke-width="10" stroke-linejoin="miter"/>
+      </mask>
+    </defs>
+    <rect width="200" height="200" rx="46" fill="url(#nlg)"/>
+    <g transform="translate(100 100) scale(0.58) translate(-105 -100)">
+      <g mask="url(#nlk)">
+        <polygon points="20,20 56,20 164,180 128,180" fill="#FFFFFF"/>
+        <rect x="20" y="20" width="32" height="160" fill="#FFFFFF"/>
+      </g>
+      <path d="M130 20 H162 V148 H190 V180 H130 Z" fill="#A9C8FF"/>
+    </g>
+  </svg>
+  HTML EVENT TIMER
+</h1>
+<div class="topbtns">
+<button type="button" id="clearTop" hidden>✕ Clear message</button>
+<button type="button" id="aboutBtn">About</button>
+<button type="button" id="fs" aria-label="Toggle full screen">⛶ Full screen</button>
+</div>
+</div>
+
+<div class="about-wrap" id="about" hidden>
+  <div class="about" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E %3Cdefs%3E %3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E %3Cstop offset='0' stop-color='%232F6BFF'/%3E %3Cstop offset='1' stop-color='%23021B4F'/%3E %3C/linearGradient%3E %3Cmask id='k' maskUnits='userSpaceOnUse' x='0' y='0' width='210' height='200'%3E %3Crect width='210' height='200' fill='%23FFFFFF'/%3E %3Cpath d='M130 20 H162 V148 H190 V180 H130 Z' fill='%23000000' stroke='%23000000' stroke-width='10' stroke-linejoin='miter'/%3E %3C/mask%3E %3C/defs%3E %3Crect width='200' height='200' rx='46' fill='url%28%23g%29'/%3E %3Cg transform='translate%28100 100%29 scale%280.58%29 translate%28-105 -100%29'%3E %3Cg mask='url%28%23k%29'%3E %3Cpolygon points='20%2C20 56%2C20 164%2C180 128%2C180' fill='%23FFFFFF'/%3E %3Crect x='20' y='20' width='32' height='160' fill='%23FFFFFF'/%3E %3C/g%3E %3Cpath d='M130 20 H162 V148 H190 V180 H130 Z' fill='%23A9C8FF'/%3E %3C/g%3E %3C/svg%3E" alt="NL logo">
+    <h2 id="aboutTitle">HTML EVENT TIMER</h2>
+    <p>Countdown clock and stage messages for live events.</p>
+    <p>App developed by <strong>Neville Lobo</strong> using <strong>Claude</strong>.</p>
+    <p><strong>Free and open-source software</strong>, released under the MIT License. You are free to use, copy, change and share it.</p>
+    <p class="fine">Copyright © 2026 Neville Lobo. Provided as is, without warranty of any kind.</p>
+    <button type="button" id="aboutClose">Close</button>
+  </div>
+</div>
+
+<section class="timer" aria-label="Countdown timer">
+  <header>
+    <span class="label"><span class="dot" id="dot"></span><span id="state">Ready</span></span>
+  </header>
+  <div id="display" role="timer" aria-live="off">05:00</div>
+  <div class="hintrow dimmable">
+    <span class="hint" id="tpHint">Click a preset (minutes), or type minutes then seconds with no colon: <kbd>500</kbd> = 05:00, <kbd>9000</kbd> = 01:30:00. Press <kbd>Enter</kbd> to start.</span>
+    <button type="button" class="linkbtn" id="tpEdit">Edit presets</button>
+  </div>
+  <div class="tpresets dimmable" id="tpresets" aria-label="Time presets in minutes"></div>
+  <form id="form" class="dimmable" autocomplete="off">
+    <input id="time" inputmode="numeric" placeholder="e.g. 500" value="500" aria-label="Countdown time, minutes then seconds">
+    <button class="primary" type="submit">Start</button>
+    <button type="button" id="pause">Pause</button>
+    <button type="button" id="reset">Reset</button>
+    <label class="toggle" title="When on, the clock keeps counting in red after zero"><input type="checkbox" id="over"><span class="sw"></span>Count past zero</label>
+  </form>
+</section>
+
+<section class="second" aria-label="Messages">
+  <header>
+    <span class="label"><span class="dot" id="msgDot"></span><span id="msgState">No message</span></span>
+    <span class="hint" id="msgHint">Press <kbd>Enter</kbd> to show. Clears after 20 seconds.</span>
+  </header>
+  <div id="message" aria-live="polite"><span id="msgText"></span></div>
+  <form id="msgForm" autocomplete="off">
+    <div class="presets" id="mpresets"></div>
+    <input id="msg" placeholder="Type a message for the stage" aria-label="Message">
+    <button class="send" type="submit">Show</button>
+    <button type="button" id="msgClear">Clear</button>
+  </form>
+</section>
+
+<script>
+const display = document.getElementById('display');
+const input = document.getElementById('time');
+const stateEl = document.getElementById('state');
+const dot = document.getElementById('dot');
+const pauseBtn = document.getElementById('pause');
+
+let total = 300, remaining = 300, endAt = null, tick = null;
+
+// Digits only: last two digits are seconds, everything before is minutes.
+// 500 = 5:00, 9000 = 90 min = 1:30:00, 45 = 45 sec. A colon still works too.
+function parse(str) {
+  str = str.trim();
+  if (!str) return null;
+  if (/^\d+$/.test(str)) {
+    const secs = Number(str.slice(-2));
+    const mins = str.length > 2 ? Number(str.slice(0, -2)) : 0;
+    return mins * 60 + secs;
+  }
+  const parts = str.split(':').map(p => p === '' ? 0 : Number(p));
+  if (parts.some(isNaN) || parts.length > 3) return null;
+  return parts.reduce((acc, p) => acc * 60 + p, 0);
+}
+
+function fmt(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function setState(label, color) { stateEl.textContent = label; dot.style.background = color; }
+
+// Count past zero toggle (remembered in this browser)
+const overChk = document.getElementById('over');
+try { overChk.checked = localStorage.getItem('het-over') === '1'; } catch (e) {}
+overChk.addEventListener('change', () => {
+  try { localStorage.setItem('het-over', overChk.checked ? '1' : '0'); } catch (e) {}
+  render();
+});
+
+// Blink TIME UP and the over-time count, independent of the computer's animation setting
+let blinkTimer = null;
+function setBlink(on) {
+  if (on && !blinkTimer) {
+    display.classList.remove('off');
+    blinkTimer = setInterval(() => display.classList.toggle('off'), 500);
+  } else if (!on && blinkTimer) {
+    clearInterval(blinkTimer); blinkTimer = null;
+    display.classList.remove('off');
+  }
+}
+
+function render() {
+  display.classList.remove('warn', 'up', 'neg');
+  if (remaining <= 0 && overChk.checked) {
+    display.textContent = (remaining < 0 ? '-' : '') + fmt(Math.abs(remaining));
+    display.classList.add('neg');
+    setBlink(true);
+    return;
+  }
+  if (remaining <= 0) {
+    display.textContent = 'TIME UP';
+    display.classList.add('up');
+    setBlink(true);
+    return;
+  }
+  setBlink(false);
+  display.textContent = fmt(remaining);
+  if (remaining <= 60) display.classList.add('warn');
+}
+
+function step() {
+  const diff = endAt - Date.now();
+  if (diff > 0) {
+    remaining = Math.ceil(diff / 1000);
+  } else if (overChk.checked) {
+    remaining = -Math.floor(-diff / 1000);
+    if (stateEl.textContent !== 'Over time') setState('Over time', 'var(--stop)');
+  } else {
+    remaining = 0;
+  }
+  render();
+  if (remaining <= 0 && !overChk.checked) { stop(); setState('Time up', 'var(--stop)'); }
+}
+
+const timerSection = document.querySelector('.timer');
+function stop() { clearInterval(tick); tick = null; endAt = null; timerSection.classList.remove('running'); }
+
+function start(sec) {
+  stop();
+  remaining = sec;
+  endAt = Date.now() + sec * 1000;
+  tick = setInterval(step, 200);
+  timerSection.classList.add('running');
+  pauseBtn.textContent = 'Pause';
+  setState('Running', 'var(--go)');
+  render();
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const sec = parse(input.value);
+  if (sec === null || sec <= 0) {
+    setState('Enter a time like 500 or 9000', 'var(--warn)');
+    return;
+  }
+  total = sec;
+  start(sec);
+  input.blur();
+});
+
+pauseBtn.addEventListener('click', () => {
+  if (tick) { step(); stop(); pauseBtn.textContent = 'Resume'; setState('Paused', 'var(--warn)'); }
+  else if ((remaining > 0 || overChk.checked) && pauseBtn.textContent === 'Resume') start(remaining);
+});
+
+document.getElementById('reset').addEventListener('click', () => {
+  stop(); remaining = total; pauseBtn.textContent = 'Pause';
+  setState('Ready', 'var(--muted)'); render();
+});
+
+render();
+
+// Time presets (minutes): click to load the time; "Edit presets" turns them into boxes.
+const DEFAULT_PRESETS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
+const TP_KEY = 'het-time-presets';
+const tpWrap = document.getElementById('tpresets');
+const tpEditBtn = document.getElementById('tpEdit');
+let presets = DEFAULT_PRESETS.slice(), tpEditing = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(TP_KEY));
+  if (Array.isArray(saved) && saved.length === 12 && saved.every(n => Number.isFinite(n) && n > 0)) presets = saved;
+} catch (e) {}
+
+function drawPresets() {
+  tpWrap.innerHTML = '';
+  presets.forEach((mins, i) => {
+    if (tpEditing) {
+      const box = document.createElement('input');
+      box.type = 'number'; box.min = '1'; box.max = '999'; box.step = '1';
+      box.value = mins; box.id = 'tp' + i; box.setAttribute('aria-label', `Preset ${i + 1}, minutes`);
+      box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); toggleEdit(); } });
+      tpWrap.appendChild(box);
+    } else {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tpreset';
+      b.title = `${mins} minutes`;
+      b.innerHTML = `${mins}<small>MIN</small>`;
+      b.addEventListener('click', () => {
+        const sec = mins * 60;
+        input.value = String(mins) + '00';
+        stop(); total = remaining = sec; pauseBtn.textContent = 'Pause';
+        setState(`${mins} min loaded · press Enter or Start`, 'var(--muted)');
+        render();
+        input.focus();
+      });
+      tpWrap.appendChild(b);
+    }
+  });
+}
+
+function toggleEdit() {
+  if (tpEditing) {
+    presets = presets.map((old, i) => {
+      const v = Math.round(Number(document.getElementById('tp' + i).value));
+      return v > 0 && v < 1000 ? v : old;
+    });
+    try { localStorage.setItem(TP_KEY, JSON.stringify(presets)); } catch (e) {}
+  }
+  tpEditing = !tpEditing;
+  tpEditBtn.textContent = tpEditing ? 'Save presets' : 'Edit presets';
+  drawPresets();
+  if (tpEditing) document.getElementById('tp0').focus();
+}
+tpEditBtn.addEventListener('click', toggleEdit);
+drawPresets();
+
+// Messages: show in red, blinking; auto-clear after 20 seconds.
+// While showing, the typing box and buttons hide; Escape brings them back.
+const MSG_MS = 20 * 1000;
+const msgEl = document.getElementById('message');
+const msgInput = document.getElementById('msg');
+const msgForm = document.getElementById('msgForm');
+const msgState = document.getElementById('msgState');
+const msgHint = document.getElementById('msgHint');
+const msgDot = document.getElementById('msgDot');
+const msgText = document.getElementById('msgText');
+let msgTimer = null, msgCount = null, msgBlink = null;
+
+// Grow the message to the largest size that still fits the panel.
+function fitMessage() {
+  if (!msgText.textContent) return;
+  const boxW = msgEl.clientWidth, boxH = msgEl.clientHeight;
+  if (!boxW || !boxH) return;
+  let lo = 12, hi = Math.max(12, boxH * 1.2);
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2;
+    msgText.style.fontSize = mid + 'px';
+    const fits = msgText.scrollHeight <= boxH && msgText.scrollWidth <= boxW;
+    fits ? lo = mid : hi = mid;
+  }
+  msgText.style.fontSize = Math.floor(lo) + 'px';
+}
+new ResizeObserver(fitMessage).observe(msgEl);
+document.fonts && document.fonts.ready.then(fitMessage);
+
+function clearMessage(label) {
+  clearTimeout(msgTimer); clearInterval(msgCount); clearInterval(msgBlink);
+  msgTimer = msgCount = msgBlink = null;
+  msgText.textContent = '';
+  msgText.classList.remove('off');
+  syncClearTop();
+  msgState.textContent = label;
+  msgDot.style.background = 'var(--muted)';
+  msgForm.hidden = false;
+  msgHint.innerHTML = 'Press <kbd>Enter</kbd> to show. Clears after 20 seconds.';
+  msgInput.focus();
+}
+
+msgForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const text = msgInput.value.trim();
+  if (!text) return;
+  clearTimeout(msgTimer); clearInterval(msgCount); clearInterval(msgBlink);
+  msgText.textContent = text;
+  msgForm.hidden = true;
+  requestAnimationFrame(fitMessage);
+  msgText.classList.remove('off');
+  msgBlink = setInterval(() => msgText.classList.toggle('off'), 500);
+  syncClearTop();
+  msgHint.innerHTML = 'Press <kbd>Esc</kbd> to clear and type again';
+  msgDot.style.background = 'var(--stop)';
+  const endAtMsg = Date.now() + MSG_MS;
+  const update = () => {
+    const left = Math.max(0, Math.ceil((endAtMsg - Date.now()) / 1000));
+    msgState.textContent = `Showing · clears in ${left}s`;
+  };
+  update();
+  msgCount = setInterval(update, 250);
+  msgTimer = setTimeout(() => clearMessage('Cleared after 20 seconds'), MSG_MS);
+});
+
+// Full screen toggle
+const fsBtn = document.getElementById('fs');
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const clearTop = document.getElementById('clearTop');
+function syncClearTop() {
+  clearTop.hidden = !fsEl();
+  clearTop.disabled = !msgText.textContent;
+}
+clearTop.addEventListener('click', () => { if (msgText.textContent) clearMessage('No message'); });
+function fsLabel() { fsBtn.textContent = fsEl() ? '⛶ Exit full screen' : '⛶ Full screen'; syncClearTop(); }
+fsBtn.addEventListener('click', async () => {
+  try {
+    if (fsEl()) {
+      try { navigator.keyboard && navigator.keyboard.unlock(); } catch (e) {}
+      await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      const root = document.documentElement;
+      await (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+      // Keep Esc for clearing messages instead of leaving full screen (Chrome/Edge).
+      if (navigator.keyboard && navigator.keyboard.lock) {
+        navigator.keyboard.lock(['Escape']).catch(() => {});
+      }
+    }
+  } catch (err) {
+    fsBtn.textContent = 'Full screen not available here';
+    setTimeout(fsLabel, 2500);
+  }
+});
+document.addEventListener('fullscreenchange', fsLabel);
+document.addEventListener('webkitfullscreenchange', fsLabel);
+
+// Message presets: click to show; "Edit presets" turns them into boxes (up to 10).
+const DEFAULT_MSGS = ['TIME UP', 'NO Q&A', '1 MORE QUESTION', 'PLEASE WRAP UP',
+  'PLEASE END SESSION', 'PLEASE ANNOUNCE NEXT SESSION', 'PLEASE ANNOUNCE BREAK'];
+const MP_KEY = 'het-msg-presets', MP_MAX = 10;
+const mpWrap = document.getElementById('mpresets');
+let msgPresets = DEFAULT_MSGS.slice(), mpEditing = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(MP_KEY));
+  if (Array.isArray(saved) && saved.length <= MP_MAX && saved.every(t => typeof t === 'string')) msgPresets = saved;
+} catch (e) {}
+
+function drawMsgPresets() {
+  mpWrap.innerHTML = '';
+  const lab = document.createElement('span');
+  lab.className = 'hint';
+  lab.textContent = mpEditing ? `Edit presets: up to ${MP_MAX}. Empty boxes are removed.` : 'Presets';
+  mpWrap.appendChild(lab);
+  if (mpEditing) {
+    const grid = document.createElement('div');
+    grid.className = 'mpedit';
+    for (let i = 0; i < MP_MAX; i++) {
+      const box = document.createElement('input');
+      box.type = 'text'; box.id = 'mp' + i; box.maxLength = 60;
+      box.value = msgPresets[i] || '';
+      box.placeholder = 'Add a preset';
+      box.setAttribute('aria-label', `Message preset ${i + 1}`);
+      box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); toggleMsgEdit(); } });
+      grid.appendChild(box);
+    }
+    mpWrap.appendChild(grid);
+  } else {
+    msgPresets.forEach(text => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'preset'; b.textContent = text;
+      b.addEventListener('click', () => { msgInput.value = text; msgForm.requestSubmit(); });
+      mpWrap.appendChild(b);
+    });
+  }
+  const ed = document.createElement('button');
+  ed.type = 'button'; ed.className = 'linkbtn red';
+  ed.textContent = mpEditing ? 'Save presets' : 'Edit presets';
+  ed.addEventListener('click', toggleMsgEdit);
+  mpWrap.appendChild(ed);
+}
+
+function toggleMsgEdit() {
+  if (mpEditing) {
+    msgPresets = Array.from({ length: MP_MAX }, (_, i) => document.getElementById('mp' + i).value.trim()).filter(Boolean);
+    try { localStorage.setItem(MP_KEY, JSON.stringify(msgPresets)); } catch (e) {}
+  }
+  mpEditing = !mpEditing;
+  drawMsgPresets();
+  if (mpEditing) document.getElementById('mp' + Math.min(msgPresets.length, MP_MAX - 1)).focus();
+}
+drawMsgPresets();
+
+document.getElementById('msgClear').addEventListener('click', () => { msgInput.value = ''; msgInput.focus(); });
+
+const aboutBox = document.getElementById('about');
+document.getElementById('aboutBtn').addEventListener('click', () => { aboutBox.hidden = false; document.getElementById('aboutClose').focus(); });
+document.getElementById('aboutClose').addEventListener('click', () => { aboutBox.hidden = true; });
+aboutBox.addEventListener('click', e => { if (e.target === aboutBox) aboutBox.hidden = true; });
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !aboutBox.hidden) { e.preventDefault(); aboutBox.hidden = true; return; }
+  if (e.key === 'Escape' && msgForm.hidden) {
+    e.preventDefault();
+    clearMessage('No message');
+  }
+});
+</script>
