@@ -6,6 +6,10 @@ A free, open-source countdown clock and stage message display for live events. I
 
 Developed by Neville Lobo using Claude.
 
+### ⬇ [Download HTML Event Timer (ZIP)](https://github.com/nlappsae/HTML-Event-Timer/archive/refs/heads/main.zip)
+
+The ZIP contains the app (`index.html`), this README, the licence and the logo. Unzip it and double-click `index.html` to open the timer in your browser.
+
 ## Features
 
 - Large countdown that turns from green to orange at 1 minute, then shows a flashing **TIME UP** at zero
@@ -19,7 +23,7 @@ Developed by Neville Lobo using Claude.
 
 ## How to use
 
-1. Download `index.html` (or the whole repository as a ZIP) and open it in Chrome or Edge.
+1. [Download the ZIP](https://github.com/nlappsae/HTML-Event-Timer/archive/refs/heads/main.zip), unzip it, and open `index.html` in Chrome or Edge.
 2. Set your laptop display to **Duplicate** (Windows: `Win` + `P` → Duplicate; Mac: System Settings › Displays › Mirror).
 3. Click a time preset or type a time and press `Enter`.
 4. Type a message (or click a message preset) and press `Enter` to show it on stage. Press `Esc` or click **✕ Clear message** to remove it early.
